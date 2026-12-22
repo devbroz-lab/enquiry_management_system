@@ -16,6 +16,8 @@ All customers, messages, prices and team members are fictional.
 | Workflows | Build the steps that run when an enquiry arrives, test them and publish |
 | About this demo | Compare what is real and what is simulated, follow a walkthrough or reset the data |
 
+A guided tour of tooltips introduces each feature. It is offered on the first visit, and you can restart it from "Guided tour" in the menu. "How this works" on any page shows only that page's tooltips.
+
 Publishing a workflow changes how the Incoming page behaves. For example, raise the large quantity limit in "New enquiry intake", publish it, and a 7,500 metre enquiry stops going to the sales manager.
 
 ## Run it locally
@@ -65,7 +67,10 @@ Anyone with the address can open the demo. Each visitor gets a separate copy of 
 | `src/lib/extract.ts` | Pattern matching that reads details from a message |
 | `src/lib/workflow.ts` | Workflow checks, test runs and the tidy-up layout |
 | `src/lib/next-action.ts` | Rules behind the suggested next action |
+| `src/lib/tour.ts` | Wording and order of the guided tour |
 | `src/lib/store.ts` | App state, saved in the browser |
+
+To add a tour stop, put a `data-tour` name on the element and add a step with that name in `tour.ts`. A test fails if the two do not match.
 
 To change the business rules shown in the demo, start with `catalog.ts` and `next-action.ts`.
 

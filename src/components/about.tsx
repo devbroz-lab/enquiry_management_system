@@ -1,9 +1,11 @@
 "use client";
-import { RotateCcw } from "lucide-react";
+import { CircleHelp, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
+import { TOUR } from "@/lib/tour";
+import { useTour } from "./tour";
 import { Modal, PageHead } from "./ui";
 
 const TABLE: [string, string, string][] = [
@@ -28,13 +30,15 @@ const ASSUMED = [
 export function About() {
   const reset = useStore((s) => s.reset);
   const [asking, setAsking] = useState(false);
+  const start = useTour((s) => s.start);
+  const workflows = useStore((s) => s.workflows);
   return (
     <>
       <PageHead title="About this demo" note="A working prototype for review. Every company, person, message and price is fictional.">
-        <button className="btn btn-secondary" onClick={() => setAsking(true)}><RotateCcw size={16} aria-hidden />Reset demo data</button>
+        <button data-tour="about-reset" className="btn btn-secondary" onClick={() => setAsking(true)}><RotateCcw size={16} aria-hidden />Reset demo data</button>
       </PageHead>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <section className="card overflow-x-auto">
+        <section data-tour="about-table" className="card overflow-x-auto">
           <h2 className="px-4 pt-4 pb-2 text-lg">What is real and what is simulated</h2>
           <table className="w-full min-w-[640px]">
             <thead className="border-b border-line"><tr><th className="th pl-4">Part</th><th className="th">In this demo</th><th className="th">Needed for live use</th></tr></thead>
@@ -42,6 +46,12 @@ export function About() {
           </table>
         </section>
         <div className="space-y-5">
+          <section data-tour="about-tour" className="card p-4">
+            <h2 className="mb-1 text-lg">Guided tour</h2>
+            <p className="mb-3 text-sm text-ink-2">Short tooltips that point out each feature. Take the whole tour or choose a page.</p>
+            <button className="btn btn-primary" onClick={() => start()}><CircleHelp size={16} aria-hidden />Take the full tour</button>
+            <div className="mt-3 flex flex-wrap gap-2">{TOUR.map((p, i) => p.open(workflows) && <button key={p.id} className="btn btn-secondary" onClick={() => start(i)}>{p.label}</button>)}</div>
+          </section>
           <section className="card p-4">
             <h2 className="mb-2 text-lg">A five-minute walkthrough</h2>
             <ol className="list-decimal space-y-2 pl-5 text-sm">

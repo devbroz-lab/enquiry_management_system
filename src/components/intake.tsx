@@ -13,7 +13,8 @@ import type { Category, Channel, InboxItem, SpecKey, Specs, Ticket, Workflow } f
 import { runWorkflow, workflowFor } from "@/lib/workflow";
 import { AudioCard, ImageGrid } from "./files";
 import { cleanSpecs } from "./new-enquiry";
-import { CHANNEL_ICONS, Empty, Field, Help, Modal, PageHead, Pick, SimBadge } from "./ui";
+import { CHANNEL_ICONS, Empty, Field, Modal, PageHead, Pick, SimBadge } from "./ui";
+import { PageTour } from "./tour";
 
 const titleFor = (category: Category, specs: Specs) => {
   const what = [specs.colour, specs.fabric].filter(Boolean).join(" ");
@@ -54,14 +55,14 @@ export function Intake() {
   return (
     <>
       <PageHead title="Incoming" note="Raw messages, calls and samples waiting to become enquiries.">
-        <Help title="From message to enquiry" steps={["Pick a waiting item to see the original beside what was read from it.", "Correct anything that was read wrongly. The workflow result updates straight away.", "Create the enquiry, or process everything that is waiting.", "Receiving and reading are simulated with prepared examples and simple pattern matching."]} />
-        <button className="btn btn-secondary" onClick={() => setWriting(true)}><PenLine size={16} aria-hidden />Write your own</button>
-        <button className="btn btn-secondary" onClick={() => { const i = receive(); setSelected(i.id); toast(`New from ${CHANNELS[i.channel]}`, { description: `${i.senderName}, ${i.company}` }); }}><Radio size={16} aria-hidden />Simulate a new arrival</button>
-        <button className="btn btn-primary" disabled={!waiting.length} onClick={processAll}>Process all waiting</button>
+        <PageTour />
+        <button data-tour="intake-write" className="btn btn-secondary" onClick={() => setWriting(true)}><PenLine size={16} aria-hidden />Write your own</button>
+        <button data-tour="intake-simulate" className="btn btn-secondary" onClick={() => { const i = receive(); setSelected(i.id); toast(`New from ${CHANNELS[i.channel]}`, { description: `${i.senderName}, ${i.company}` }); }}><Radio size={16} aria-hidden />Simulate a new arrival</button>
+        <button data-tour="intake-all" className="btn btn-primary" disabled={!waiting.length} onClick={processAll}>Process all waiting</button>
       </PageHead>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
-        <nav aria-label="Incoming items" className="space-y-4">
+        <nav aria-label="Incoming items" data-tour="intake-list" className="space-y-4">
           {[["Waiting", waiting], ["Processed", done]].map(([label, list]) => (list as InboxItem[]).length > 0 && (
             <section key={label as string}>
               <h2 className="mb-1.5 px-1 text-sm text-ink-2">{label as string} ({(list as InboxItem[]).length})</h2>
@@ -112,7 +113,7 @@ function Review({ item, tickets, workflows, onDone }: { item: InboxItem; tickets
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
-      <section className="card p-4">
+      <section data-tour="intake-original" className="card p-4">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base">{item.senderName}</h2><p className="text-sm text-ink-2">{item.company || "Company not known"}, {CHANNELS[item.channel]}{!item.customerId && ", first contact"}</p></div>{item.id.startsWith("own-") ? <span className="text-[13px] text-ink-2">Written by you</span> : <SimBadge>Prepared example</SimBadge>}</div>
         <div className="rounded-lg bg-canvas p-3"><Marked text={item.text} found={found} /></div>
         {found.length > 0 && <p className="mt-2 text-[13px] text-ink-2">Highlighted words were used to fill in the details.</p>}
@@ -128,7 +129,7 @@ function Review({ item, tickets, workflows, onDone }: { item: InboxItem; tickets
         </section>
       ) : (
         <div className="space-y-5">
-          <section className="card p-4">
+          <section data-tour="intake-read" className="card p-4">
             <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base">What was read</h2><SimBadge>Pattern matching</SimBadge></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Enquiry type">{(p) => <Pick {...p} value={category} onChange={setCategory} options={CATEGORIES} />}</Field>
@@ -138,7 +139,7 @@ function Review({ item, tickets, workflows, onDone }: { item: InboxItem; tickets
               })}
             </div>
           </section>
-          <section className="card p-4">
+          <section data-tour="intake-result" className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base">What the workflow will do</h2>{workflow && <Link href={`/workflows/${workflow.id}`} className="link inline-flex items-center gap-1.5 text-sm"><WorkflowIcon size={15} aria-hidden />{workflow.name}</Link>}</div>
             {!workflow || !run ? <p className="mt-3 rounded-md bg-warn-soft p-3 text-sm text-warn">No published workflow covers {CHANNELS[item.channel]}. <Link className="font-semibold underline" href="/workflows">Open workflows</Link> to publish one.</p> : (
               <ol className="mt-3" aria-live="polite">
@@ -152,7 +153,7 @@ function Review({ item, tickets, workflows, onDone }: { item: InboxItem; tickets
                 {run.stopped && <li className="flex gap-2 rounded-md bg-bad-soft p-3 text-sm text-bad"><CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />{run.stopped}</li>}
               </ol>
             )}
-            <button className="btn btn-primary mt-2 w-full" disabled={!ready} onClick={() => {
+            <button data-tour="intake-create" className="btn btn-primary mt-2 w-full" disabled={!ready} onClick={() => {
               const id = processItem(item.id, details, run!, workflow!.name);
               toast.success(run!.linkTo ? `Added to ${id}` : `${id} created`, { action: { label: "Open", onClick: () => router.push(`/enquiries/${id}`) } });
               onDone();

@@ -14,6 +14,7 @@ import { newId, useStore } from "@/lib/store";
 import type { Config, FlowGraph, NodeKind, Workflow } from "@/lib/types";
 import { KINDS, arrange, channelsOf, connectionProblem, isInside, sameGraph, statusOf, validate, type RunResult } from "@/lib/workflow";
 import { Empty, Modal, Tip } from "../ui";
+import { PageTour } from "../tour";
 import { StatusBadge } from "../workflow-list";
 import { Overlay, nodeTypes, toEdges, toGraph, toNodes, type StepNode } from "./nodes";
 import { Inspector, Palette, TestPanel } from "./panels";
@@ -174,23 +175,26 @@ function Editor({ workflow }: { workflow: Workflow }) {
         <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-white px-3 py-2">
           <Link href="/workflows" className="btn btn-ghost btn-icon" aria-label="Back to workflows"><ArrowLeft size={18} /></Link>
           <div className="mr-auto min-w-0"><h1 className="truncate text-base">{workflow.name || "Untitled workflow"}</h1><p className="text-[13px] text-ink-2">Design only. Changes are saved as a draft in this browser.</p></div>
+          <PageTour compact />
           <StatusBadge status={status} />
           {wide && (
             <div className="flex items-center gap-1.5">
+              <div data-tour="build-edit" className="flex items-center gap-1.5">
               <Tip text="Undo (Ctrl+Z)"><button className="btn btn-ghost btn-icon" aria-label="Undo" disabled={!past.length} onClick={undo}><Undo2 size={17} /></button></Tip>
               <Tip text="Redo (Ctrl+Y)"><button className="btn btn-ghost btn-icon" aria-label="Redo" disabled={!future.length} onClick={redo}><Redo2 size={17} /></button></Tip>
               <Tip text="Line the steps up. Each step stays in its section."><button className="btn btn-ghost" onClick={() => { const g = arrange(graph); setNodes((ns) => ns.map((n) => { const p = g.nodes.find((x) => x.id === n.id)!; return { ...n, position: { x: p.x, y: p.y }, ...(n.type === "section" && { width: p.w, height: p.h }) }; })); setTimeout(() => void fitView({ duration: 300, padding: 0.1 }), 60); }}><LayoutGrid size={16} aria-hidden />Tidy up</button></Tip>
+              </div>
               {status === "changed" && <button className="btn btn-ghost" onClick={() => { setPast((p) => [...p, saved.current]); setFuture([]); load(structuredClone(workflow.published!)); toast.success("Draft returned to the published version", { description: "Use Undo to bring your changes back." }); }}>Discard changes</button>}
-              <button className="btn btn-ghost xl:hidden" onClick={() => { setTesting(false); select(null); setSettings(true); }}><Settings2 size={16} aria-hidden />Settings</button>
-              <button className="btn btn-secondary" aria-pressed={testing} onClick={() => setTesting(!testing)}><FlaskConical size={16} aria-hidden />{testing ? "Close test" : "Test"}</button>
-              <button className="btn btn-primary" disabled={status === "published"} onClick={() => { if (errors) { setTesting(false); select(null); setSettings(true); toast.error(`Fix ${errors} ${errors === 1 ? "problem" : "problems"} before publishing`, { description: "They are listed in the panel on the right." }); } else setPublishing(true); }}>{status === "published" ? "Up to date" : "Publish"}</button>
+              <button data-tour="build-settings-button" className="btn btn-ghost xl:hidden" onClick={() => { setTesting(false); select(null); setSettings(true); }}><Settings2 size={16} aria-hidden />Settings</button>
+              <button data-tour="build-test" className="btn btn-secondary" aria-pressed={testing} onClick={() => setTesting(!testing)}><FlaskConical size={16} aria-hidden />{testing ? "Close test" : "Test"}</button>
+              <button data-tour="build-publish" className="btn btn-primary" disabled={status === "published"} onClick={() => { if (errors) { setTesting(false); select(null); setSettings(true); toast.error(`Fix ${errors} ${errors === 1 ? "problem" : "problems"} before publishing`, { description: "They are listed in the panel on the right." }); } else setPublishing(true); }}>{status === "published" ? "Up to date" : "Publish"}</button>
             </div>
           )}
         </header>
         {!wide && <p className="border-b border-line bg-warn-soft px-4 py-2 text-sm text-warn">You can look around here. Open this page on a larger screen to edit.</p>}
         <div className="relative flex min-h-0 flex-1">
-          {wide && <aside aria-label="Step library" className="w-56 shrink-0 border-r border-line bg-canvas"><Palette onAdd={(k) => add(k)} /></aside>}
-          <div ref={canvas} className="min-w-0 flex-1" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={(e) => { e.preventDefault(); const k = e.dataTransfer.getData("text/plain") as NodeKind; if (wide && k in KINDS) { const p = screenToFlowPosition({ x: e.clientX, y: e.clientY }); add(k, { x: p.x - 125, y: p.y - 30 }); } }}>
+          {wide && <aside data-tour="build-library" aria-label="Step library" className="w-56 shrink-0 border-r border-line bg-canvas"><Palette onAdd={(k) => add(k)} /></aside>}
+          <div ref={canvas} data-tour="build-canvas" className="min-w-0 flex-1" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={(e) => { e.preventDefault(); const k = e.dataTransfer.getData("text/plain") as NodeKind; if (wide && k in KINDS) { const p = screenToFlowPosition({ x: e.clientX, y: e.clientY }); add(k, { x: p.x - 125, y: p.y - 30 }); } }}>
             <ReactFlow
               nodes={nodes} edges={drawn} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
               onConnect={connect} onConnectEnd={explain} isValidConnection={(c) => !problem(c)}
@@ -205,7 +209,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
             </ReactFlow>
           </div>
           {wide && (
-            <aside aria-label="Settings" className={clsx("w-80 shrink-0 overflow-y-auto border-l border-line bg-white max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10 max-xl:shadow-xl", !showPanel && "max-xl:hidden")}>
+            <aside data-tour="build-settings" aria-label="Settings" className={clsx("w-80 shrink-0 overflow-y-auto border-l border-line bg-white max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10 max-xl:shadow-xl", !showPanel && "max-xl:hidden")}>
               {showPanel && <button className="btn btn-ghost btn-icon absolute top-2 right-2 z-10 xl:hidden" aria-label="Close panel" onClick={() => { setTesting(false); setSettings(false); select(null); }}><X size={17} /></button>}
               {testing ? <TestPanel graph={graph} onPath={onPath} /> : (
                 <Inspector node={node} edge={edge} nodes={nodes} issues={issues} name={workflow.name} description={workflow.description}

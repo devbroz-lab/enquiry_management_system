@@ -27,7 +27,7 @@ export function useTicketActions() {
 
 export function ActionButton({ action, onAct, primary }: { action: NextAction; onAct: () => void; primary?: boolean }) {
   if (action.kind === "wait") return <span className="inline-flex items-center gap-1.5 text-sm text-ink-2"><Clock size={15} aria-hidden />{action.label}</span>;
-  return <button className={primary ? "btn btn-primary" : "btn btn-secondary"} onClick={onAct}>{action.label}</button>;
+  return <button data-tour="action" className={primary ? "btn btn-primary" : "btn btn-secondary"} onClick={onAct}>{action.label}</button>;
 }
 
 const TITLES: Record<DialogKind, string> = {

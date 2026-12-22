@@ -12,7 +12,8 @@ import { customerOf, useStore } from "@/lib/store";
 import type { Stage, Ticket } from "@/lib/types";
 import { ActionButton, useTicketActions } from "./actions";
 import { NewEnquiry } from "./new-enquiry";
-import { Avatar, ChannelTag, Empty, Help, Owner, PageHead, Pick, PriorityTag, StageBadge } from "./ui";
+import { Avatar, ChannelTag, Empty, Owner, PageHead, Pick, PriorityTag, StageBadge } from "./ui";
+import { PageTour } from "./tour";
 
 type View = "open" | "mine" | "unassigned" | "overdue" | "closed" | "all";
 const VIEWS: Record<View, string> = { open: "Open", mine: "Mine", unassigned: "Unassigned", overdue: "Overdue", closed: "Closed", all: "All" };
@@ -72,26 +73,26 @@ export function EnquiryList() {
   return (
     <>
       <PageHead title="Enquiries" note="Every request from WhatsApp, email, calls and samples in one list.">
-        <Help title="Working with enquiries" steps={["Use the tabs for common lists, then narrow them with search and filters.", "Search looks through titles, customers, details and messages.", "The next action comes from fixed rules. Select it to carry it out.", "Switch to the board to drag enquiries between stages."]} />
-        <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden />New enquiry</button>
+        <PageTour />
+        <button data-tour="list-new" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden />New enquiry</button>
       </PageHead>
 
       <div className="mb-4 flex flex-wrap-reverse items-end justify-between gap-x-4 gap-y-3 border-b border-line">
-      <div className="flex gap-1 overflow-x-auto overflow-y-hidden" role="group" aria-label="Lists">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden" data-tour="list-views" role="group" aria-label="Lists">
         {(Object.keys(VIEWS) as View[]).map((v) => (
           <button key={v} aria-pressed={view === v} onClick={() => set({ view: v === "open" ? "" : v })} className={clsx("border-b-2 px-3 py-2 text-sm font-semibold whitespace-nowrap", view === v ? "border-brand text-brand" : "border-transparent text-ink-2 hover:text-ink")}>
             {VIEWS[v]} <span className="font-medium text-ink-3">{tickets.filter((t) => inView(t, v)).length}</span>
           </button>
         ))}
       </div>
-        <div className="mb-1.5 flex rounded-md border border-line-2 bg-white p-0.5" role="group" aria-label="Layout">
+        <div className="mb-1.5 flex rounded-md border border-line-2 bg-white p-0.5" data-tour="list-layout" role="group" aria-label="Layout">
           {([["", "Table", Rows3], ["board", "Board", Columns3]] as const).map(([v, l, Icon]) => (
             <button key={l} aria-pressed={board === (v === "board")} onClick={() => set({ layout: v })} className={clsx("inline-flex min-h-8 items-center gap-1.5 rounded px-2.5 text-sm font-semibold", board === (v === "board") ? "bg-brand-soft text-brand-dark" : "text-ink-2 hover:text-ink")}><Icon size={15} aria-hidden />{l}</button>
           ))}
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div data-tour="list-filters" className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1 sm:max-w-xs">
           <Search size={16} className="pointer-events-none absolute top-2.5 left-3 text-ink-3" aria-hidden />
           <input type="search" aria-label="Search enquiries" placeholder="Search enquiries" className="input pl-9" value={q} onChange={(e) => { setQ(e.target.value); set({ q: e.target.value }); }} />
@@ -110,7 +111,7 @@ export function EnquiryList() {
       ) : board ? (
         <Board rows={rows} now={now} onMove={(t, s) => { if (s === "closed") return act(t, "close"); setStage(t.id, s); toast.success(`${t.id} moved to ${STAGES[s]}`); }} />
       ) : (
-        <div className="card overflow-x-auto">
+        <div data-tour="list-rows" className="card overflow-x-auto">
           <table className="w-full min-w-[1040px]">
             <thead className="border-b border-line"><tr>{head("id", "Enquiry")}{head("customer", "Customer")}<th className="th">Channel</th>{head("stage", "Stage")}{head("owner", "Owner")}<th className="th" aria-sort={sort === "due" || sort === "updated" ? (desc ? "descending" : "ascending") : "none"}>{sortButton("due", "Due")} <span className="font-normal text-ink-3">/</span> {sortButton("updated", "Updated")}</th><th className="th">Next action</th></tr></thead>
             <tbody className="divide-y divide-line">
@@ -144,7 +145,7 @@ function Board({ rows, now, onMove }: { rows: Ticket[]; now: number; onMove: (t:
   const [over, setOver] = useState<Stage | null>(null);
   const stages = rows.some((t) => t.stage === "closed") ? STAGE_ORDER : OPEN_STAGES;
   return (
-    <div className="flex gap-3 overflow-x-auto pb-3">
+    <div data-tour="list-rows" className="flex gap-3 overflow-x-auto pb-3">
       {[...new Set<Stage>([...stages, "closed"])].map((s) => {
         const list = rows.filter((t) => t.stage === s);
         return (

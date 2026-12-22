@@ -13,7 +13,8 @@ import type { EventType, Stage, Ticket, TicketEvent } from "@/lib/types";
 import { ActionButton, useTicketActions } from "./actions";
 import { AddImage, AudioCard, ImageGrid } from "./files";
 import { SpecFields, cleanSpecs } from "./new-enquiry";
-import { CHANNEL_ICONS, ChannelTag, Empty, Field, Help, Modal, Owner, Pick, PriorityTag, StageBadge } from "./ui";
+import { CHANNEL_ICONS, ChannelTag, Empty, Field, Modal, Owner, Pick, PriorityTag, StageBadge } from "./ui";
+import { PageTour } from "./tour";
 
 const TALK: EventType[] = ["message-in", "message-out", "call", "sample", "quote"];
 const ICONS: Record<EventType, LucideIcon> = {
@@ -59,12 +60,12 @@ function Detail({ ticket: t }: { ticket: Ticket }) {
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm"><span className="font-semibold">{t.id}</span><StageBadge stage={t.stage} ticket={t} /><PriorityTag priority={t.priority} /><ChannelTag channel={t.channel} />{t.dueAt && <span className={isOverdue(t, now) ? "font-semibold text-bad" : "text-ink-2"}>{dueText(t.dueAt, now)}</span>}</div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Help title="Reading an enquiry" steps={["The suggestion at the top is the recommended next step, with the reason beside it.", "Select a stage to move the enquiry there. Closing asks for an outcome.", "History keeps every message, call, sample and change in one place.", "Samples and files holds photos, recordings and transcripts."]} />
-          {t.stage !== "closed" && <><button className="btn btn-secondary" onClick={() => act(t, "assign")}><UserRound size={16} aria-hidden />{t.ownerId ? "Reassign" : "Assign"}</button><button className="btn btn-secondary" onClick={() => act(t, "reply")}><MessageSquareReply size={16} aria-hidden />Reply</button></>}
+          <PageTour />
+          {t.stage !== "closed" && <div data-tour="enq-actions" className="flex gap-2"><button className="btn btn-secondary" onClick={() => act(t, "assign")}><UserRound size={16} aria-hidden />{t.ownerId ? "Reassign" : "Assign"}</button><button className="btn btn-secondary" onClick={() => act(t, "reply")}><MessageSquareReply size={16} aria-hidden />Reply</button></div>}
         </div>
       </header>
 
-      <ol className="mb-4 flex overflow-x-auto rounded-lg border border-line bg-white" aria-label="Stage">
+      <ol className="mb-4 flex overflow-x-auto rounded-lg border border-line bg-white" data-tour="enq-stage" aria-label="Stage">
         {STAGE_ORDER.map((s, i) => {
           const at = STAGE_ORDER.indexOf(t.stage);
           return (
@@ -77,7 +78,7 @@ function Detail({ ticket: t }: { ticket: Ticket }) {
         })}
       </ol>
 
-      <section aria-label="Suggested next action" className={clsx("mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border p-4", next && next.kind !== "wait" ? "border-brand/30 bg-brand-soft" : "border-line bg-white")}>
+      <section data-tour="enq-next" aria-label="Suggested next action" className={clsx("mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border p-4", next && next.kind !== "wait" ? "border-brand/30 bg-brand-soft" : "border-line bg-white")}>
         <Lightbulb size={22} className="shrink-0 text-brand" aria-hidden />
         {next ? (
           <><div className="min-w-0 flex-1 basis-60"><h2 className="text-base">Next: {next.label.charAt(0).toLowerCase() + next.label.slice(1)}</h2><p className="text-sm text-ink-2">{next.reason}</p></div><ActionButton action={next} onAct={() => act(t, next.kind)} primary /></>
@@ -90,7 +91,7 @@ function Detail({ ticket: t }: { ticket: Ticket }) {
         <section className="card min-w-0">
           <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 pt-1" role="tablist" aria-label="Enquiry content">
             {([["history", "History", t.events.length], ["files", "Samples and files", t.attachments.length]] as const).map(([k, l, n]) => (
-              <button key={k} role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls="panel" onClick={() => setTab(k)} className={clsx("-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold", tab === k ? "border-brand text-brand" : "border-transparent text-ink-2 hover:text-ink")}>{l} <span className="font-medium text-ink-3">{n}</span></button>
+              <button key={k} role="tab" data-tour={k === "files" ? "enq-files" : undefined} id={`tab-${k}`} aria-selected={tab === k} aria-controls="panel" onClick={() => setTab(k)} className={clsx("-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold", tab === k ? "border-brand text-brand" : "border-transparent text-ink-2 hover:text-ink")}>{l} <span className="font-medium text-ink-3">{n}</span></button>
             ))}
           </div>
           <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="p-4">
@@ -138,12 +139,12 @@ function History({ ticket, now }: { ticket: Ticket; now: number }) {
   };
   return (
     <>
-      <form onSubmit={add} className="mb-5 rounded-lg border border-line p-3">
+      <form data-tour="enq-note" onSubmit={add} className="mb-5 rounded-lg border border-line p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2"><label htmlFor="kind" className="text-sm font-semibold">Record a</label><Pick id="kind" className="w-auto! py-1!" value={kind} onChange={setKind} options={{ note: "Internal note", "message-in": "Message from the customer", call: "Phone call" }} /></div>
         <textarea aria-label="What happened" rows={2} className="input" placeholder={kind === "note" ? "Only your team sees this" : "What did the customer say?"} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="mt-2 flex justify-end"><button className="btn btn-primary" disabled={!text.trim()}>Add to history</button></div>
       </form>
-      <div className="mb-3 flex gap-1" role="group" aria-label="Filter history">
+      <div className="mb-3 flex gap-1" data-tour="enq-history" role="group" aria-label="Filter history">
         {([["all", "Everything"], ["talk", "Conversation"], ["changes", "Notes and changes"]] as const).map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className={clsx("min-h-8 rounded-md px-2.5 text-sm font-semibold", show === k ? "bg-brand-soft text-brand-dark" : "text-ink-2 hover:bg-canvas")}>{l}</button>)}
       </div>
       {events.length ? <ol>{events.map((e, i) => <Entry key={e.id} event={e} ticket={ticket} now={now} last={i === events.length - 1} />)}</ol> : <p className="py-6 text-center text-sm text-ink-2">Nothing here yet.</p>}
@@ -178,7 +179,7 @@ function Side({ ticket: t, now, onEdit }: { ticket: Ticket; now: number; onEdit:
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex justify-between gap-4 py-1.5 text-sm"><dt className="text-ink-2">{label}</dt><dd className="min-w-0 text-right font-medium wrap-break-word">{children}</dd></div>;
   return (
     <aside className="space-y-5">
-      <section className="card p-4">
+      <section data-tour="enq-details" className="card p-4">
         <div className="mb-2 flex items-center justify-between"><h2 className="text-base">Details</h2><button className="btn btn-ghost -mr-2" onClick={onEdit}><Pencil size={15} aria-hidden />Edit</button></div>
         <dl className="divide-y divide-line">
           <Row label="Owner"><Owner name={personName(t.ownerId)} /></Row>
@@ -188,7 +189,7 @@ function Side({ ticket: t, now, onEdit }: { ticket: Ticket; now: number; onEdit:
           <Row label="Received">{fullDate(t.createdAt)}</Row>
         </dl>
       </section>
-      <section className="card p-4">
+      <section data-tour="enq-customer" className="card p-4">
         <h2 className="text-base">{customer.company}</h2>
         <p className="text-sm text-ink-2">{[customer.type, customer.location].filter(Boolean).join(", ")}</p>
         <dl className="mt-2 divide-y divide-line"><Row label="Contact">{customer.contact}</Row>{customer.email && <Row label="Email">{customer.email}</Row>}<Row label="Customer since">{customer.since ?? "New"}</Row></dl>

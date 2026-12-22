@@ -1,7 +1,7 @@
 "use client";
 import clsx from "clsx";
-import { AlertTriangle, ChevronsUp, CircleHelp, FlaskConical, Mail, MessageCircle, Minus, PackageOpen, Phone, X, type LucideIcon } from "lucide-react";
-import { Dialog as D, Popover, Tooltip } from "radix-ui";
+import { AlertTriangle, ChevronsUp, FlaskConical, Mail, MessageCircle, Minus, PackageOpen, Phone, X, type LucideIcon } from "lucide-react";
+import { Dialog as D, Tooltip } from "radix-ui";
 import { useId, type ReactNode } from "react";
 import { CHANNELS, PRIORITIES, STAGES } from "@/lib/catalog";
 import type { Channel, Priority, Stage, Ticket } from "@/lib/types";
@@ -54,21 +54,6 @@ export function Tip({ text, children, side }: { text: string; children: ReactNod
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
-  );
-}
-
-export function Help({ title, steps }: { title: string; steps: string[] }) {
-  return (
-    <Popover.Root>
-      <Popover.Trigger className="btn btn-ghost"><CircleHelp size={16} aria-hidden />How this works</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="pop z-50 w-80 rounded-lg border border-line bg-white p-4 shadow-lg">
-          <h3 className="mb-2">{title}</h3>
-          <ul className="list-disc space-y-2 pl-4 text-sm text-ink-2">{steps.map((s) => <li key={s}>{s}</li>)}</ul>
-          <Popover.Close className="btn btn-secondary mt-3 w-full">Got it</Popover.Close>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
   );
 }
 

@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DAY } from "./catalog";
 import { detectCategory, extractDetails, missingDetails, quantityNumber, toSpecs } from "./extract";
@@ -5,6 +6,7 @@ import { nextAction } from "./next-action";
 import { buildSeed, nextIncoming } from "./seed";
 import { refreshDates } from "./store";
 import type { FlowGraph, Ticket } from "./types";
+import { TOUR, partFor, place, type Side } from "./tour";
 import { arrange, connectionProblem, findMatch, isInside, runWorkflow, validate, workflowFor, type RunInput } from "./workflow";
 
 const NOW = 1_800_000_000_000;
@@ -113,5 +115,31 @@ describe("sample data", () => {
     const d = refreshDates({ ...seed, userId: "asha", lastOpened: NOW }, NOW + 3.5 * DAY);
     expect(d.tickets[0].createdAt - seed.tickets[0].createdAt).toBe(3 * DAY);
     expect(refreshDates(d, NOW + 3.6 * DAY)).toBe(d);
+  });
+});
+
+describe("guided tour", () => {
+  const source = readdirSync("src/components", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`src/components/${f}`, "utf8")).join("\n");
+  const names = new Set([...source.matchAll(/data-tour="([\w-]+)"/g)].map((m) => m[1]).concat("enq-files"));
+  it("points only at features that exist, and misses none", () => {
+    const used = new Set(TOUR.flatMap((p) => p.steps.flatMap((s) => s.at)).filter((n) => !n.startsWith(".")));
+    expect([...used].sort()).toEqual([...names].sort());
+  });
+  it("opens the page each part describes", () => {
+    TOUR.forEach((p, i) => expect(partFor(p.open(seed.workflows)!), p.id).toBe(i));
+    expect(TOUR.find((p) => p.id === "builder")!.open([])).toBeNull();
+  });
+  it("keeps the tooltip on screen, and off its target when there is room", () => {
+    const card = { w: 340, h: 190 };
+    for (const view of [{ w: 1440, h: 900 }, { w: 375, h: 812 }]) for (const side of ["top", "bottom", "left", "right"] as Side[]) for (const x of [0, 150, view.w - 40]) for (const y of [0, 400, view.h - 40]) {
+      const small = { w: Math.min(card.w, view.w - 24), h: card.h };
+      const at = place({ x, y, w: 40, h: 40 }, small, view, side);
+      expect(at.x).toBeGreaterThanOrEqual(12);
+      expect(at.y).toBeGreaterThanOrEqual(12);
+      expect(at.x + small.w).toBeLessThanOrEqual(view.w - 12);
+      expect(at.y + small.h).toBeLessThanOrEqual(view.h - 12);
+      expect(at.x + small.w <= x || at.x >= x + 40 || at.y + small.h <= y || at.y >= y + 40).toBe(true);
+    }
+    expect(place({ x: 0, y: 0, w: 1440, h: 900 }, card, { w: 1440, h: 900 }).side).toBeNull();
   });
 });

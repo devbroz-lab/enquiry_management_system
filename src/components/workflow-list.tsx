@@ -9,7 +9,8 @@ import { ago, useNow } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Channel, Workflow } from "@/lib/types";
 import { channelsOf, statusOf, validate, workflowFor, type WorkflowStatus } from "@/lib/workflow";
-import { CHANNEL_ICONS, Badge, Field, Help, Modal, PageHead, Pick } from "./ui";
+import { CHANNEL_ICONS, Badge, Field, Modal, PageHead, Pick } from "./ui";
+import { PageTour } from "./tour";
 
 export const StatusBadge = ({ status }: { status: WorkflowStatus }) =>
   status === "published" ? <Badge className="bg-good-soft text-good">Published</Badge>
@@ -25,11 +26,11 @@ export function WorkflowList() {
   return (
     <>
       <PageHead title="Workflows" note="Set what happens when an enquiry arrives. No code is needed.">
-        <Help title="Designing and running" steps={["Editing only changes the draft. Nothing uses it until you publish.", "Published workflows handle items on the Incoming page of this demo.", "If two published workflows cover a channel, the one covering fewer channels is used.", "Workflows never contact customers or outside systems here."]} />
-        <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden />New workflow</button>
+        <PageTour />
+        <button data-tour="wf-new" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden />New workflow</button>
       </PageHead>
 
-      <section aria-label="Workflow used for each channel" className="card mb-5 grid gap-px overflow-hidden bg-line sm:grid-cols-2 xl:grid-cols-4">
+      <section data-tour="wf-channels" aria-label="Workflow used for each channel" className="card mb-5 grid gap-px overflow-hidden bg-line sm:grid-cols-2 xl:grid-cols-4">
         {(Object.keys(CHANNELS) as Channel[]).map((c) => {
           const Icon = CHANNEL_ICONS[c];
           const w = workflowFor(c, workflows);
@@ -37,7 +38,7 @@ export function WorkflowList() {
         })}
       </section>
 
-      <ul className="card divide-y divide-line">
+      <ul data-tour="wf-list" className="card divide-y divide-line">
         {workflows.map((w) => {
           const problems = validate(w.draft).filter((i) => i.level === "error").length;
           return (

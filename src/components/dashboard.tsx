@@ -9,7 +9,8 @@ import { isOverdue, nextAction, type NextAction } from "@/lib/next-action";
 import { customerOf, useStore } from "@/lib/store";
 import type { Channel, Ticket } from "@/lib/types";
 import { ActionButton, useTicketActions } from "./actions";
-import { ChannelTag, Empty, Help, Owner, PageHead, StageBadge } from "./ui";
+import { ChannelTag, Empty, Owner, PageHead, StageBadge } from "./ui";
+import { PageTour } from "./tour";
 
 const BAR = "#2f6db0";
 
@@ -34,21 +35,21 @@ export function Dashboard() {
   return (
     <>
       <PageHead title="Dashboard" note={`${open.length} open enquiries, ${open.length - customerTurn} with something for the team to do.`}>
-        <Help title="Reading the dashboard" steps={["The list shows every open enquiry with its stage and suggested next action, most pressing first.", "Overdue, high priority and unanswered enquiries rise to the top.", "Suggestions come from fixed rules, not an AI model. The reason is always shown.", "Select a figure or a bar to open the matching enquiries."]} />
+        <PageTour />
         {waiting > 0 && <Link href="/intake" className="btn btn-primary"><Inbox size={16} aria-hidden />Review {waiting} incoming</Link>}
       </PageHead>
 
-      <div className="card mb-5 grid grid-cols-2 divide-line max-lg:gap-y-2 lg:grid-cols-4 lg:divide-x">
+      <div data-tour="dash-stats" className="card mb-5 grid grid-cols-2 divide-line max-lg:gap-y-2 lg:grid-cols-4 lg:divide-x">
         <Stat label="Open enquiries" value={open.length} href="/enquiries" note={`${open.filter((t) => t.priority === "high").length} high priority`} />
         <Stat label="Overdue" value={overdue} href="/enquiries?view=overdue" note={overdue ? "Past their due time" : "Nothing is late"} bad={overdue > 0} />
         <Stat label="Without an owner" value={open.filter((t) => !t.ownerId).length} href="/enquiries?view=unassigned" note="Need assigning" />
         <Stat label="Won" value={decided.length ? `${won} of ${decided.length}` : "0"} href="/enquiries?view=closed" note="Quotes and samples closed so far" />
       </div>
 
-      <section className="card mb-5">
+      <section data-tour="dash-next" className="card mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 className="text-lg">What to do next</h2>
-          <div className="flex rounded-md border border-line-2 p-0.5" role="group" aria-label="Whose enquiries">
+          <div className="flex rounded-md border border-line-2 p-0.5" data-tour="dash-mine" role="group" aria-label="Whose enquiries">
             {[["Everyone", false], ["Mine", true]].map(([l, v]) => <button key={String(l)} aria-pressed={mine === v} onClick={() => setMine(v as boolean)} className={clsx("min-h-8 rounded px-3 text-sm font-semibold", mine === v ? "bg-brand-soft text-brand-dark" : "text-ink-2 hover:text-ink")}>{l}</button>)}
           </div>
         </div>
@@ -68,7 +69,7 @@ export function Dashboard() {
         {ranked.length > 8 && <div className="border-t border-line p-2 text-center"><button className="btn btn-ghost" onClick={() => setAll(!all)}>{all ? "Show the top 8" : `Show all ${ranked.length} open enquiries`}</button></div>}
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div data-tour="dash-charts" className="grid gap-5 lg:grid-cols-2">
         <Bars title="Open enquiries by stage" rows={OPEN_STAGES.map((s) => ({ label: STAGES[s], value: open.filter((t) => t.stage === s).length, href: `/enquiries?stage=${s}` }))} />
         <Arrivals tickets={tickets} now={now} />
         <Bars title="Open enquiries by owner" rows={[...TEAM.map((p) => ({ label: p.name, value: open.filter((t) => t.ownerId === p.id).length, href: `/enquiries?owner=${p.id}` })), { label: "Unassigned", value: open.filter((t) => !t.ownerId).length, href: "/enquiries?view=unassigned" }]} />

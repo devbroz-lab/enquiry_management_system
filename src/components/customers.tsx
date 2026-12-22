@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { ago, useNow } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import { Avatar, Empty, Help, PageHead } from "./ui";
+import { Avatar, Empty, PageHead } from "./ui";
+import { PageTour } from "./tour";
 
 export function Customers() {
   const now = useNow();
@@ -17,10 +18,10 @@ export function Customers() {
   return (
     <>
       <PageHead title="Customers" note="Everyone who has sent an enquiry, with the most recent contact first.">
-        <Help title="Customer history" steps={["Open a customer to see all their enquiries together.", "New senders are added here when their first enquiry is created.", "All companies and people in this demo are fictional."]} />
+        <PageTour />
       </PageHead>
-      <div className="relative mb-4 max-w-xs"><Search size={16} className="pointer-events-none absolute top-2.5 left-3 text-ink-3" aria-hidden /><input type="search" aria-label="Search customers" placeholder="Search customers" className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <div className="card overflow-x-auto">
+      <div data-tour="cust-search" className="relative mb-4 max-w-xs"><Search size={16} className="pointer-events-none absolute top-2.5 left-3 text-ink-3" aria-hidden /><input type="search" aria-label="Search customers" placeholder="Search customers" className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div data-tour="cust-table" className="card overflow-x-auto">
         {!rows.length ? <Empty icon={SearchX} title="No customers match">Try a shorter name.</Empty> : (
           <table className="w-full min-w-[760px]">
             <thead className="border-b border-line"><tr>{["Customer", "Contact", "Type", "Location", "Open", "Won", "Last activity"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>

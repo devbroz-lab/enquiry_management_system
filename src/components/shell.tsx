@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { Building2, Inbox, Info, LayoutDashboard, ListChecks, Menu, Workflow, X } from "lucide-react";
+import { Building2, CircleHelp, Inbox, Info, LayoutDashboard, ListChecks, Menu, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog, Tooltip } from "radix-ui";
@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Toaster, toast } from "sonner";
 import { TEAM, personName } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
+import { Tour, useTour } from "./tour";
 import { Avatar, Pick } from "./ui";
 
 const NAV = [
@@ -24,10 +25,11 @@ function SideContent({ onNavigate }: { onNavigate?: () => void }) {
   const waiting = useStore((s) => s.inbox.filter((i) => i.status === "waiting").length);
   const userId = useStore((s) => s.userId);
   const setUser = useStore((s) => s.setUser);
+  const startTour = useTour((s) => s.start);
   return (
     <div className="flex h-full flex-col p-3">
       <Link href="/" onClick={onNavigate} className="mb-5 block rounded-md px-2.5 pt-2 text-lg font-bold text-white">Enquiry Desk</Link>
-      <nav aria-label="Main" className="space-y-1">
+      <nav aria-label="Main" data-tour="nav" className="space-y-1">
         {NAV.map(({ href, label, icon: Icon }) => {
           const on = href === "/" ? path === "/" : path.startsWith(href);
           return (
@@ -39,7 +41,8 @@ function SideContent({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
-      <div className="mt-auto rounded-lg bg-white/7 p-3 text-[#c3cfdd]">
+      <button onClick={() => { onNavigate?.(); setTimeout(() => startTour()); }} className="mt-auto mb-2 flex min-h-10 items-center gap-3 rounded-md px-2.5 text-left text-[15px] font-medium text-[#c3cfdd] hover:bg-white/7 hover:text-white focus-visible:outline-white"><CircleHelp size={18} aria-hidden />Guided tour</button>
+      <div data-tour="viewas" className="rounded-lg bg-white/7 p-3 text-[#c3cfdd]">
         <div className="mb-2 flex items-center gap-2.5"><Avatar name={personName(userId)} size={30} /><div className="min-w-0 text-sm leading-tight"><div className="truncate font-semibold text-white">{personName(userId)}</div>{TEAM.find((p) => p.id === userId)?.role}</div></div>
         <label className="text-[13px]" htmlFor="viewas">View the demo as</label>
         <Pick id="viewas" value={userId} onChange={setUser} options={TEAM.map((p) => [p.id, p.name])} className="mt-1 py-1.5" />
@@ -77,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 bg-side lg:block"><SideContent /><div className="selvedge absolute inset-y-0 right-0 w-1.5" aria-hidden /></aside>
       <div className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-side px-3 text-white lg:hidden">
         <Dialog.Root open={open} onOpenChange={setOpen}>
-          <Dialog.Trigger className="btn btn-icon text-white focus-visible:outline-white" aria-label="Open menu"><Menu size={20} /></Dialog.Trigger>
+          <Dialog.Trigger className="btn btn-icon text-white focus-visible:outline-white" aria-label="Open menu" data-tour="menu"><Menu size={20} /></Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/50" />
             <Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 w-72 bg-side">
@@ -94,6 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {ready ? children : <div className={clsx(builder && "p-6")}><Loading /></div>}
         </div>
       </main>
+      {ready && <Tour />}
       <Toaster position="bottom-right" richColors closeButton toastOptions={{ style: { fontFamily: "inherit", fontSize: 14 } }} />
     </Tooltip.Provider>
   );

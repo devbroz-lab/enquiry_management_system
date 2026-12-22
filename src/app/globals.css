@@ -60,6 +60,10 @@
 .react-flow__edge.selected .react-flow__edge-path { stroke: var(--color-madder); stroke-width: 2.5; }
 .react-flow__node:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; border-radius: 10px; }
 
+[data-tour] { scroll-margin-top: 72px; }
+/* The gap in the dimmed page during the tour. */
+.tour-spot { box-shadow: 0 0 0 200vmax rgb(23 33 46 / 0.55); outline: 2px solid #fff; transition: left 0.2s, top 0.2s, width 0.2s, height 0.2s; }
+
 @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
 .pop { animation: pop 0.18s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
