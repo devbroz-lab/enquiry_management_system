@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --color-ink: #17212e;
+  --color-ink-2: #465467;
+  --color-ink-3: #5f6d80;
+  --color-line: #dde3ea;
+  --color-line-2: #c5ced9;
+  --color-canvas: #f3f5f8;
+  --color-brand: #1f4e86;
+  --color-brand-dark: #173c69;
+  --color-brand-soft: #e7eff8;
+  --color-side: #14253a;
+  --color-madder: #b8402f;
+  --color-good: #17693f;
+  --color-good-soft: #e3f3ea;
+  --color-warn: #7d4e00;
+  --color-warn-soft: #fcf0d6;
+  --color-bad: #a62a20;
+  --color-bad-soft: #fbe9e7;
+}
+
+@layer base {
+  :root { color-scheme: light; }
+  body { @apply bg-canvas text-ink text-[15px] leading-normal antialiased; }
+  h1, h2, h3 { @apply font-semibold tracking-[-0.01em] text-balance; }
+  button, select, [role="button"], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-line bg-white; }
+  .btn { @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-50; }
+  .btn-primary { @apply bg-brand text-white hover:bg-brand-dark; }
+  .btn-secondary { @apply border border-line-2 bg-white text-ink hover:bg-canvas; }
+  .btn-ghost { @apply text-ink-2 hover:bg-canvas hover:text-ink; }
+  .btn-danger { @apply bg-bad text-white hover:brightness-90; }
+  .btn-icon { @apply min-w-9 px-0; }
+  .input { @apply w-full rounded-md border border-line-2 bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-3; }
+  select.input { @apply appearance-none truncate bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23465467' stroke-width='2.2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+  .input[aria-invalid="true"] { @apply border-bad; }
+  .label { @apply mb-1.5 block text-sm font-semibold; }
+  .link { @apply font-semibold text-brand underline-offset-2 hover:underline; }
+  .th { @apply px-3 py-2.5 text-left text-[13px] font-semibold text-ink-2 whitespace-nowrap; }
+  .td { @apply px-3 py-3 align-top text-sm; }
+  /* The woven edge found on denim, used once in the sidebar. */
+  .selvedge { background: linear-gradient(90deg, #f4f1ea 0 2px, var(--color-madder) 2px 4px, #f4f1ea 4px 6px); }
+}
+
+.react-flow__attribution { font-size: 10px; }
+.react-flow__handle { width: 13px; height: 13px; border: 2px solid #fff; background: var(--color-brand); }
+.react-flow__handle::after { content: ""; position: absolute; inset: -9px; }
+.react-flow__handle.connectingto.valid { background: var(--color-good); }
+.react-flow__handle.connectingto:not(.valid) { background: var(--color-bad); }
+.react-flow__edge.selected .react-flow__edge-path { stroke: var(--color-madder); stroke-width: 2.5; }
+.react-flow__node:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; border-radius: 10px; }
+
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+.pop { animation: pop 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

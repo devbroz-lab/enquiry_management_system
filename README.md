@@ -1,0 +1,80 @@
+# Enquiry Desk
+
+A working prototype of an enquiry management system for a textile business. It runs entirely in the browser. There is no server-side data, no login and no connection to WhatsApp, email or phone systems.
+
+All customers, messages, prices and team members are fictional.
+
+## What you can do in it
+
+| Page | Use |
+|---|---|
+| Dashboard | See what needs doing next, what is overdue and where enquiries are waiting |
+| Incoming | Read a raw message, check the details picked out of it and turn it into an enquiry |
+| Enquiries | Search, filter and sort the list, or drag cards between stages on the board |
+| Enquiry page | Reply, quote, send samples, add photos and read the full history |
+| Customers | See each customer's enquiries |
+| Workflows | Build the steps that run when an enquiry arrives, test them and publish |
+| About this demo | Compare what is real and what is simulated, follow a walkthrough or reset the data |
+
+Publishing a workflow changes how the Incoming page behaves. For example, raise the large quantity limit in "New enquiry intake", publish it, and a 7,500 metre enquiry stops going to the sales manager.
+
+## Run it locally
+
+You need Node.js 24.
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Then open http://localhost:3000.
+
+Other commands:
+
+| Command | Purpose |
+|---|---|
+| `npm run build` | Build for production |
+| `npm start` | Serve the production build |
+| `npm test` | Run the logic tests |
+| `npm run typecheck` | Check types |
+
+## Deploy to Railway
+
+The app needs no environment variables, database or custom commands.
+
+1. In Railway, create a new project and choose to deploy from a GitHub repository.
+2. Select this repository and the `main` branch. If it is missing from the list, give Railway's GitHub app access to it.
+3. Wait for the first deployment to finish. Railway should detect Node.js, then run the `build` and `start` scripts.
+4. In the service settings, open Networking and generate a domain.
+
+Later pushes to `main` should deploy on their own. Use a separate Railway project for this app so that it shares nothing with other products.
+
+Anyone with the address can open the demo. Each visitor gets a separate copy of the data in their own browser, so one person's changes are not visible to another.
+
+## How the code is arranged
+
+| Path | Contents |
+|---|---|
+| `src/app` | Pages and global styles |
+| `src/components` | Interface, with the workflow builder in `builder/` |
+| `src/lib/seed.ts` | Sample customers, enquiries, messages and workflows |
+| `src/lib/catalog.ts` | Stages, enquiry types, required details and team |
+| `src/lib/extract.ts` | Pattern matching that reads details from a message |
+| `src/lib/workflow.ts` | Workflow checks, test runs and the tidy-up layout |
+| `src/lib/next-action.ts` | Rules behind the suggested next action |
+| `src/lib/store.ts` | App state, saved in the browser |
+
+To change the business rules shown in the demo, start with `catalog.ts` and `next-action.ts`.
+
+## Known limits
+
+- Nothing is sent. Replies and quotations are only added to the enquiry's history.
+- Call and voice note audio is simulated, and the transcripts were written by hand.
+- Message reading uses fixed patterns, so unusual wording will be missed.
+- The workflow builder can be viewed on a phone but needs a larger screen for editing.
+- Clearing browser data removes your changes. Uploaded photos count towards the browser's storage limit.
+
+The assumptions, research sources and technology choices are in [docs/product-notes.md](docs/product-notes.md).
