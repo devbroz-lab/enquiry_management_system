@@ -13,12 +13,20 @@ All customers, messages, prices and team members are fictional.
 | Enquiries | Search, filter and sort the list, or drag cards between stages on the board |
 | Enquiry page | Reply, quote, send samples, add photos and read the full history |
 | Customers | See each customer's enquiries |
-| Workflows | Build the steps that run when an enquiry arrives, test them and publish |
+| Workflows | Follow an enquiry from its source to its conclusion, step by step |
 | About this demo | Compare what is real and what is simulated, follow a walkthrough or reset the data |
 
 A guided tour of tooltips introduces each feature. It is offered on the first visit, and you can restart it from "Guided tour" in the menu. "How this works" on any page shows only that page's tooltips.
 
-Publishing a workflow changes how the Incoming page behaves. For example, raise the large quantity limit in "New enquiry intake", publish it, and a 7,500 metre enquiry stops going to the sales manager.
+There are three fixed workflows, one for each kind of source:
+
+| Workflow | Starts with | Can end as |
+|---|---|---|
+| WhatsApp or email enquiry | A message | Won or lost |
+| Phone call enquiry | A recorded call | Won, lost or resolved |
+| Physical sample enquiry | A swatch at the front desk | Won or lost |
+
+Play one from start to finish, select any card to jump to it, or choose a different answer at a decision. A message can also join an enquiry that is already open. The automatic steps are the same ones the Incoming page runs.
 
 ## Run it locally
 
@@ -61,25 +69,27 @@ Anyone with the address can open the demo. Each visitor gets a separate copy of 
 | Path | Contents |
 |---|---|
 | `src/app` | Pages and global styles |
-| `src/components` | Interface, with the workflow builder in `builder/` |
-| `src/lib/seed.ts` | Sample customers, enquiries, messages and workflows |
+| `src/components` | Interface, with the workflow walkthrough in `workflow/` |
+| `src/lib/seed.ts` | Sample customers, enquiries and messages |
 | `src/lib/catalog.ts` | Stages, enquiry types, required details and team |
 | `src/lib/extract.ts` | Pattern matching that reads details from a message |
-| `src/lib/workflow.ts` | Workflow checks, test runs and the tidy-up layout |
+| `src/lib/journeys.ts` | The three workflows: steps, wording, decisions and positions |
+| `src/lib/layout.ts` | Card sizes, coloured blocks and connecting lines on the workflow canvas |
+| `src/lib/workflow.ts` | Runs the automatic steps for the Incoming page |
 | `src/lib/next-action.ts` | Rules behind the suggested next action |
 | `src/lib/tour.ts` | Wording and order of the guided tour |
 | `src/lib/store.ts` | App state, saved in the browser |
 
 To add a tour stop, put a `data-tour` name on the element and add a step with that name in `tour.ts`. A test fails if the two do not match.
 
-To change the business rules shown in the demo, start with `catalog.ts` and `next-action.ts`.
+To change the business rules shown in the demo, start with `catalog.ts`, `next-action.ts` and `journeys.ts`.
 
 ## Known limits
 
 - Nothing is sent. Replies and quotations are only added to the enquiry's history.
 - Call and voice note audio is simulated, and the transcripts were written by hand.
 - Message reading uses fixed patterns, so unusual wording will be missed.
-- The workflow builder can be viewed on a phone but needs a larger screen for editing.
+- The workflows cannot be edited. Playing one does not change the demo data.
 - Clearing browser data removes your changes. Uploaded photos count towards the browser's storage limit.
 
 The assumptions, research sources and technology choices are in [docs/product-notes.md](docs/product-notes.md).

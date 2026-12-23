@@ -1,17 +1,18 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DAY } from "./catalog";
+import { CHANNELS, DAY } from "./catalog";
 import { detectCategory, extractDetails, missingDetails, quantityNumber, toSpecs } from "./extract";
+import { layout, type Box } from "./layout";
+import { JOURNEYS, advance, exits, goTo, recordAt, stepOf, type Path } from "./journeys";
 import { nextAction } from "./next-action";
-import { buildSeed, nextIncoming } from "./seed";
+import { EXAMPLES, buildSeed, nextIncoming } from "./seed";
 import { refreshDates } from "./store";
-import type { FlowGraph, Ticket } from "./types";
+import type { Ticket } from "./types";
 import { TOUR, partFor, place, type Side } from "./tour";
-import { arrange, connectionProblem, findMatch, isInside, runWorkflow, validate, workflowFor, type RunInput } from "./workflow";
+import { findMatch, runWorkflow, type RunInput } from "./workflow";
 
 const NOW = 1_800_000_000_000;
 const seed = buildSeed(NOW);
-const [intake, samples] = seed.workflows;
 const inputFor = (text: string, channel: RunInput["channel"], customerId: string | null): RunInput =>
   ({ channel, customerId, category: detectCategory(text), specs: toSpecs(extractDetails(text)) });
 
@@ -34,61 +35,83 @@ describe("reading enquiries", () => {
   it("lists what is missing", () => expect(missingDetails("quote", { fabric: "twill", gsm: "200 gsm" })).toEqual(["width", "colour", "quantity"]));
 });
 
-describe("workflow rules", () => {
-  it("accepts the published workflow and explains the unfinished draft", () => {
-    expect(validate(intake.draft)).toEqual([]);
-    expect(validate(samples.draft)).toEqual([{ level: "error", nodeId: "full", message: 'Connect the "No" path.' }]);
+describe("workflows", () => {
+  const run = (i: { text: string; channel: RunInput["channel"]; customerId: string | null }) => runWorkflow(inputFor(i.text, i.channel, i.customerId), seed.tickets, NOW);
+
+  it("covers every source exactly once", () => {
+    expect(JOURNEYS.flatMap((j) => j.channels).sort()).toEqual(Object.keys(CHANNELS).sort());
   });
-  it("blocks loops, self links and links into the start", () => {
-    const g = intake.draft;
-    expect(connectionProblem(g, { source: "share", output: "next", target: "type" })).toMatch(/loop/);
-    expect(connectionProblem(g, { source: "dup", output: "yes", target: "dup" })).toMatch(/itself/);
-    expect(connectionProblem(g, { source: "dup", output: "yes", target: "start" })).toMatch(/lead into/);
-    expect(connectionProblem(g, { source: "dup", output: "yes", target: "type" })).toBeNull();
-  });
-  it("catches an action placed before the enquiry exists", () => {
-    const g: FlowGraph = {
-      nodes: [["s", "start", { channels: ["email"] }], ["a", "assign-owner", { owner: "asha" }], ["f", "finish", {}]].map(([id, kind, config]) => ({ id, kind, config, title: id, x: 0, y: 0 })) as FlowGraph["nodes"],
-      edges: [{ id: "1", source: "s", output: "next", target: "a" }, { id: "2", source: "a", output: "next", target: "f" }],
+  it.each(JOURNEYS.map((j) => [j.name, j] as const))("%s always reaches a conclusion", (_, j) => {
+    const ends = new Set<string>();
+    const visited = new Set<string>();
+    const walk = (path: Path) => {
+      const s = stepOf(j, path.at(-1)!.id);
+      expect(s, path.at(-1)!.id).toBeDefined();
+      expect(path.length).toBeLessThan(j.steps.length + 1);
+      visited.add(s.id);
+      const ways = exits(s);
+      if (ways.length) return ways.forEach((w) => walk(advance(j, path, w.id)));
+      ends.add(s.id);
+      const r = recordAt(j, path);
+      if (s.kind === "link") return expect(r).toMatchObject({ joined: true, stage: null });
+      expect(r).toMatchObject({ stage: "closed", outcome: s.set!.outcome, missing: [] });
+      expect(r.owner).not.toBeNull();
     };
-    expect(validate(g).map((i) => i.level)).toEqual(["error", "warning"]);
+    walk([{ id: "start" }]);
+    expect(visited.size).toBe(j.steps.length);
+    expect(ends.size).toBeGreaterThanOrEqual(3);
+  });
+  it.each(JOURNEYS.map((j) => [j.name, j] as const))("%s can jump to any step", (_, j) => {
+    for (const a of j.steps) for (const b of j.steps) expect(goTo(j, goTo(j, [{ id: "start" }], a.id), b.id).at(-1)).toEqual({ id: b.id });
+  });
+  it.each(JOURNEYS.map((j) => [j.name, j] as const))("%s is laid out clearly from left to right", (_, j) => {
+    const { cards, blocks, lines } = layout(j);
+    expect(j.groups.flatMap((g) => g.steps).sort()).toEqual(j.steps.map((s) => s.id).sort());
+    const apart = (a: Box, b: Box) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    for (const list of [Object.entries(cards), blocks.map((b) => [b.group.title, b] as const)])
+      list.forEach(([an, a], i) => list.slice(i + 1).forEach(([bn, b]) => expect(apart(a, b), `${an} and ${bn}`).toBe(true)));
+    for (const s of j.steps) {
+      expect(s.sub.length, s.sub).toBeLessThanOrEqual(80);
+      expect(s.fields.length, s.id).toBeGreaterThan(0);
+      for (const w of exits(s)) expect(stepOf(j, w.to).col, `${s.id} to ${w.to}`).toBeGreaterThan(s.col);
+    }
+    // Lines never run behind a card or through a block's heading.
+    for (const l of lines) expect(l.clear, l.id).toBe(true);
+  });
+  it.each(JOURNEYS.map((j) => [j.name, j] as const))("%s handles its example on the Incoming page as shown", (_, j) => {
+    const real = run(EXAMPLES[j.id]);
+    let path: Path = [{ id: "start" }];
+    for (const s of real.steps) { expect(path.at(-1)!.id).toBe(s.id); path = advance(j, path); }
+    const shown = recordAt(j, path.slice(0, -1).concat({ id: real.steps.at(-1)!.id }));
+    expect({ stage: real.stage, owner: real.ownerId, priority: real.priority ?? "normal" }).toEqual({ stage: shown.stage, owner: shown.owner, priority: shown.priority });
+  });
+  it("links only to enquiries in the sample data", () => {
+    const ids = JOURNEYS.flatMap((j) => j.steps).flatMap((s) => s.link?.href.match(/ENQ-\d+/)?.[0] ?? []);
+    for (const id of ids) expect(seed.tickets.some((t) => t.id === id), id).toBe(true);
   });
   it("sends a large complete quote to the manager", () => {
-    const r = runWorkflow(intake.published!, inputFor(seed.inbox[0].text, "whatsapp", "saffron"), seed.tickets, NOW);
-    expect(r).toMatchObject({ creates: true, stage: "new", priority: "high", ownerId: "meera", stopped: null });
+    expect(run(seed.inbox[0])).toMatchObject({ stage: "new", priority: "high", ownerId: "meera", message: null, linkTo: null });
   });
   it("asks for details when some are missing", () => {
-    const r = runWorkflow(intake.published!, inputFor(seed.inbox[1].text, "email", null), seed.tickets, NOW);
-    expect(r).toMatchObject({ stage: "details", dueHours: 24, stopped: null });
+    const r = run(seed.inbox[1]);
+    expect(r).toMatchObject({ stage: "details", then: "Waiting for the customer to reply" });
     expect(r.message).toContain("weight (GSM)");
   });
   it("adds a repeat message to the open enquiry", () => {
-    const i = nextIncoming(0, NOW);
-    expect(runWorkflow(intake.published!, inputFor(i.text, i.channel, i.customerId), seed.tickets, NOW)).toMatchObject({ creates: false, linkTo: "ENQ-1048" });
+    expect(run(nextIncoming(0, NOW))).toMatchObject({ linkTo: "ENQ-1048", then: "Handled in ENQ-1048 from here" });
   });
-  it("routes order questions to the coordinator", () => {
-    const i = nextIncoming(1, NOW);
-    expect(runWorkflow(intake.published!, inputFor(i.text, i.channel, i.customerId), seed.tickets, NOW).ownerId).toBe("asha");
+  it("routes order questions to the coordinator from any source", () => {
+    const text = nextIncoming(1, NOW).text;
+    for (const channel of ["email", "whatsapp", "phone"] as const) expect(run({ text, channel, customerId: "tidewell" }).ownerId, channel).toBe("asha");
+  });
+  it("starts physical samples with the sampling lead", () => {
+    expect(run(seed.inbox[3])).toMatchObject({ stage: "sampling", ownerId: "dev" });
   });
   it("does not merge a request in a different colour", () => {
     for (const i of seed.inbox) expect(findMatch(seed.tickets, inputFor(i.text, i.channel, i.customerId), NOW), i.text).toBeNull();
   });
   it("only matches the same customer", () => {
     expect(findMatch(seed.tickets, { channel: "email", customerId: "kite", category: "quote", specs: { fabric: "cotton poplin" } }, NOW)).toBeNull();
-  });
-  it("prefers the workflow made for a channel", () => {
-    const own = { ...samples, published: samples.draft, publishedAt: NOW };
-    expect(workflowFor("sample", [intake, own])?.id).toBe("wf-samples");
-    expect(workflowFor("email", [intake, own])?.id).toBe("wf-intake");
-    expect(workflowFor("email", [samples])).toBeNull();
-  });
-  it.each([["with sections", intake.draft], ["without sections", samples.draft]])("tidies a workflow %s without overlaps", (_, graph) => {
-    const steps = arrange(graph).nodes.filter((n) => n.kind !== "section");
-    for (const a of steps) for (const b of steps) if (a !== b) expect(Math.abs(a.x - b.x) >= 250 || Math.abs(a.y - b.y) >= 150, `${a.id} and ${b.id}`).toBe(true);
-  });
-  it("keeps steps in their section when tidying", () => {
-    const homes = (g: typeof intake.draft) => g.nodes.filter((n) => n.kind !== "section").map((n) => [n.id, g.nodes.filter((s) => s.kind === "section" && isInside(n, s)).map((s) => s.id)]);
-    expect(homes(arrange(intake.draft))).toEqual(homes(intake.draft));
   });
 });
 
@@ -126,8 +149,7 @@ describe("guided tour", () => {
     expect([...used].sort()).toEqual([...names].sort());
   });
   it("opens the page each part describes", () => {
-    TOUR.forEach((p, i) => expect(partFor(p.open(seed.workflows)!), p.id).toBe(i));
-    expect(TOUR.find((p) => p.id === "builder")!.open([])).toBeNull();
+    TOUR.forEach((p, i) => expect(partFor(p.open), p.id).toBe(i));
   });
   it("keeps the tooltip on screen, and off its target when there is room", () => {
     const card = { w: 340, h: 190 };

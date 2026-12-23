@@ -12,7 +12,7 @@ const TABLE: [string, string, string][] = [
   ["Receiving WhatsApp, email, calls and samples", "Prepared examples, or text you type", "Connections to each channel and someone to photograph samples"],
   ["Reading a message", "Matches a fixed list of words and patterns", "A reading service tested on your real enquiries"],
   ["Call and voice note transcripts", "Written in advance, with no real audio", "Recording, consent and a transcription service"],
-  ["Workflows", "Run in your browser on demo data only", "A server that runs them and connects to other systems"],
+  ["Workflows", "Three fixed walkthroughs. Their automatic steps run on demo data in your browser", "A server that runs them and connects to other systems"],
   ["Suggested next action", "Fixed rules that show their reason", "The same rules on a server, or an AI model later"],
   ["Sending messages and quotations", "Added to the history, never sent", "Sending through your email and WhatsApp accounts"],
   ["People and permissions", "Switch person freely, with no sign-in", "Accounts, sign-in and access rules"],
@@ -31,7 +31,6 @@ export function About() {
   const reset = useStore((s) => s.reset);
   const [asking, setAsking] = useState(false);
   const start = useTour((s) => s.start);
-  const workflows = useStore((s) => s.workflows);
   return (
     <>
       <PageHead title="About this demo" note="A working prototype for review. Every company, person, message and price is fictional.">
@@ -50,7 +49,7 @@ export function About() {
             <h2 className="mb-1 text-lg">Guided tour</h2>
             <p className="mb-3 text-sm text-ink-2">Short tooltips that point out each feature. Take the whole tour or choose a page.</p>
             <button className="btn btn-primary" onClick={() => start()}><CircleHelp size={16} aria-hidden />Take the full tour</button>
-            <div className="mt-3 flex flex-wrap gap-2">{TOUR.map((p, i) => p.open(workflows) && <button key={p.id} className="btn btn-secondary" onClick={() => start(i)}>{p.label}</button>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{TOUR.map((p, i) => <button key={p.id} className="btn btn-secondary" onClick={() => start(i)}>{p.label}</button>)}</div>
           </section>
           <section className="card p-4">
             <h2 className="mb-2 text-lg">A five-minute walkthrough</h2>
@@ -59,7 +58,7 @@ export function About() {
               <li>Select &quot;Simulate a new arrival&quot;. The first one matches an open enquiry instead of creating another.</li>
               <li>On the <Link className="link" href="/">Dashboard</Link>, carry out the first suggested action.</li>
               <li>Open <Link className="link" href="/enquiries/ENQ-1044">the denim swatch enquiry</Link> and mark the sample as sent.</li>
-              <li>In <Link className="link" href="/workflows/wf-intake">the intake workflow</Link>, change the large quantity limit, publish, and process another message.</li>
+              <li>Play <Link className="link" href="/workflows/sample">the physical sample workflow</Link>, then choose a different answer at a decision.</li>
             </ol>
           </section>
           <section className="card p-4">
@@ -69,7 +68,7 @@ export function About() {
           </section>
         </div>
       </div>
-      <Modal open={asking} onClose={() => setAsking(false)} title="Reset demo data?" note="Enquiries, messages and workflows you added or changed in this browser will be removed. This cannot be undone.">
+      <Modal open={asking} onClose={() => setAsking(false)} title="Reset demo data?" note="Enquiries and messages you added or changed in this browser will be removed. This cannot be undone.">
         <div className="flex justify-end gap-2"><button className="btn btn-secondary" onClick={() => setAsking(false)}>Cancel</button><button className="btn btn-danger" onClick={() => { reset(); setAsking(false); toast.success("Demo data reset"); }}>Reset demo data</button></div>
       </Modal>
     </>

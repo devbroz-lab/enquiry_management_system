@@ -1,9 +1,7 @@
 import { DAY, HOUR } from "./catalog";
 import type {
-  Attachment, Category, Channel, Config, Customer, EventType, FlowEdge, FlowGraph, FlowNode, InboxItem, NodeKind,
-  Priority, SampleStatus, Specs, Stage, Ticket, TranscriptLine, Weave, Workflow, Outcome,
+  Attachment, Category, Channel, Customer, EventType, InboxItem, Outcome, Priority, SampleStatus, Specs, Stage, Ticket, TranscriptLine, Weave,
 } from "./types";
-import { KINDS } from "./workflow";
 
 /* Every company, person, message and figure below is fictional. */
 
@@ -41,7 +39,7 @@ const RAW: Seed[] = [
     specs: { fabric: "Cotton poplin", composition: "100% cotton", gsm: "120 gsm", width: "58 inch", colour: "Sky blue", quantity: "6,000 metres", deliveryBy: "end of March" },
     events: [
       [2, "message-in", "Elena Marsh", "Hi, we need a price for cotton poplin, 100% cotton, 120 gsm, 58 inch width in sky blue. About 6,000 metres, needed by end of March. Photo of our last season shade attached.", [photo("Last season shade", "plain", ["#8fb8de", "#a9cbe9"], "Sky blue poplin from the customer")]],
-      [2, "workflow", "New enquiry intake", "Enquiry created from WhatsApp. All details for a quote were found in the message."],
+      [2, "edit", "Asha Menon", "Enquiry entered by hand from a WhatsApp message."],
     ],
   },
   {
@@ -49,8 +47,8 @@ const RAW: Seed[] = [
     specs: { fabric: "Poly-cotton twill", composition: "65% polyester 35% cotton", gsm: "240 gsm", width: "58 inch", colour: "Navy", finish: "Wrinkle free", quantity: "12,000 metres", deliveryBy: "15 April" },
     events: [
       [30, "message-in", "Vikram Sethi", "Dear team, please quote for poly-cotton twill, 65% polyester 35% cotton, 240 gsm, 58 inch, navy, wrinkle free finish. Quantity 12,000 metres by 15 April. We placed a similar order last year."],
-      [29, "workflow", "New enquiry intake", "Enquiry created from email and marked high priority because of the quantity."],
-      [28, "assign", "Asha Menon", "Assigned to Rohan Iyer."],
+      [29, "workflow", "WhatsApp or email enquiry", "Enquiry created from email, marked high priority because of the quantity and assigned to Meera Nair."],
+      [28, "assign", "Meera Nair", "Reassigned from Meera Nair to Rohan Iyer."],
       [26, "stage", "Rohan Iyer", "Moved from New to Quotation."],
       [25, "note", "Rohan Iyer", "Last year's order used the same construction. Checking the current yarn cost before pricing."],
     ],
@@ -60,8 +58,8 @@ const RAW: Seed[] = [
     specs: { fabric: "Linen", colour: "Sage green" },
     events: [
       [9, "message-in", "Priya Raman", "Hello! Could you send a sample in sage green linen for a summer dress line? Voice note has a bit more.", [audio("Voice note from Priya", 24, [[0, "Priya", "Hi, this is Priya from Willow and Thread."], [5, "Priya", "We're planning a summer dress line and I'd love to feel the linen first."], [12, "Priya", "Sage green would be perfect, something soft that drapes well."], [19, "Priya", "Please tell me what weight you'd suggest. Thanks!"]])]],
-      [8, "workflow", "New enquiry intake", "Enquiry created from WhatsApp. The weight (GSM) is missing."],
-      [8, "assign", "New enquiry intake", "Assigned to Farah Khan."],
+      [8, "workflow", "WhatsApp or email enquiry", "Enquiry created from WhatsApp. The weight (GSM) is missing."],
+      [8, "assign", "WhatsApp or email enquiry", "Assigned to Farah Khan."],
     ],
   },
   {
@@ -105,7 +103,7 @@ const RAW: Seed[] = [
     specs: { orderRef: "SO-2291", fabric: "Cotton cambric" },
     events: [
       [7, "call", "Anil Kapadia", "Customer called to ask why order SO-2291 has not arrived.", [audio("Call recording, Anil Kapadia", 31, [[0, "Asha", "Hello, Asha here."], [3, "Anil", "Asha, it's Anil at Tidewell. Order SO-2291 was due on Monday."], [11, "Asha", "I'm sorry about that. Let me check the dispatch and call you back today."], [19, "Anil", "Please do. My customer is waiting for the cambric."], [25, "Asha", "I'll update you before the end of the day."]])]],
-      [7, "workflow", "New enquiry intake", "Recognised as an existing order and assigned to Asha Menon."],
+      [7, "workflow", "Phone call enquiry", "Recognised as an existing order and assigned to Asha Menon."],
     ],
   },
   {
@@ -113,7 +111,7 @@ const RAW: Seed[] = [
     specs: { fabric: "Canvas", colour: "Black", quantity: "900 metres" },
     events: [
       [11, "message-in", "Anil Kapadia", "Do you have black canvas in stock? Need 900 metres quickly for a repeat buyer."],
-      [11, "workflow", "New enquiry intake", "Enquiry created from WhatsApp and assigned to Rohan Iyer."],
+      [11, "workflow", "WhatsApp or email enquiry", "Enquiry created from WhatsApp and assigned to Rohan Iyer."],
     ],
   },
   {
@@ -264,6 +262,10 @@ const POOL: InboxSeed[] = [
   { channel: "sample", customerId: "linden", senderName: "Marc Oliver", minutesAgo: 0, text: "Cutting received by courier. Note says: bespoke check in beige and brown, 100% wool, 320 gsm, sample first please.", files: [photo("Check cutting", "check", ["#c9b18c", "#6b4a2f"], "Received by courier")] },
 ];
 
+/** The example each workflow follows. */
+export const EXAMPLES: Record<string, InboxSeed> = { message: WAITING[0], call: POOL[3], sample: WAITING[3] };
+export const exampleItem = (id: string, now: number) => buildInbox([EXAMPLES[id]], now)[0];
+
 function buildInbox(items: InboxSeed[], now: number): InboxItem[] {
   return items.map(({ minutesAgo, files, company, ...i }) => {
     const receivedAt = now - minutesAgo * 60_000;
@@ -278,70 +280,12 @@ export const nextIncoming = (index: number, now: number): InboxItem => {
   return { ...item, id: `in-${suffix}`, attachments: item.attachments.map((a, i) => ({ ...a, id: `att-${suffix}-${i}` })) };
 };
 
-const node = (id: string, kind: NodeKind, x: number, y: number, config: Config = {}, title?: string, size?: [number, number]): FlowNode =>
-  ({ id, kind, x, y, title: title ?? KINDS[kind].label, config: { ...KINDS[kind].defaults, ...config }, ...(size && { w: size[0], h: size[1] }) });
-const link = (source: string, target: string, output = "next"): FlowEdge => ({ id: `${source}-${output}-${target}`, source, output, target });
-
-const intake: FlowGraph = {
-  nodes: [
-    node("sec1", "section", 290, 20, { colour: "blue", note: "Keep one record per request, even when it arrives on several channels." }, "Avoid duplicates", [620, 290]),
-    node("sec2", "section", 290, 410, { colour: "amber", note: "Send existing orders to the coordinator, then check the information is complete." }, "Sort and complete", [620, 520]),
-    node("sec3", "section", 950, 410, { colour: "green", note: "Large quantities go to the sales manager. Everything else is shared out." }, "Create and route", [1240, 680]),
-    node("start", "start", 10, 140),
-    node("dup", "check-duplicate", 320, 140),
-    node("link", "link-ticket", 640, 140),
-    node("tell", "notify", 980, 140, { message: "The customer has added to this enquiry" }),
-    node("type", "check-type", 320, 490, { types: ["order"] }, "Is it about an existing order?"),
-    node("full", "check-details", 320, 740),
-    node("corder", "create-ticket", 980, 490, { stage: "new" }, "Create order query"),
-    node("asha", "assign-owner", 1290, 490, { owner: "asha" }, "Assign the coordinator"),
-    node("cfull", "create-ticket", 980, 670, { stage: "new" }),
-    node("qty", "check-quantity", 1290, 670, { min: 5000 }),
-    node("high", "set-priority", 1590, 590, { priority: "high" }),
-    node("meera", "assign-owner", 1890, 590, { owner: "meera" }, "Assign the sales manager"),
-    node("share", "assign-owner", 1890, 790, { owner: "least-busy" }, "Share between sales team"),
-    node("cmiss", "create-ticket", 980, 960, { stage: "details" }, "Create with details needed"),
-    node("ask", "ask-details", 1290, 960),
-    node("due", "set-due", 1590, 960, { hours: 24 }),
-    node("fin", "finish", 2250, 690),
-    node("fin2", "finish", 1290, 140),
-    node("fin3", "finish", 1590, 470),
-  ],
-  edges: [
-    link("start", "dup"), link("dup", "link", "yes"), link("dup", "type", "no"), link("link", "tell"), link("tell", "fin2"),
-    link("type", "corder", "yes"), link("type", "full", "no"), link("corder", "asha"), link("asha", "fin3"),
-    link("full", "cfull", "yes"), link("full", "cmiss", "no"), link("cfull", "qty"), link("qty", "high", "yes"), link("qty", "share", "no"),
-    link("high", "meera"), link("meera", "fin"), link("share", "fin"), link("cmiss", "ask"), link("ask", "due"), link("due", "share"),
-  ],
-};
-
-const samples: FlowGraph = {
-  nodes: [
-    node("start", "start", 20, 200, { channels: ["sample"] }, "Sample arrives"),
-    node("full", "check-details", 330, 200, { mode: "chosen", fields: ["fabric", "gsm", "colour"] }, "Can the sample be matched?"),
-    node("make", "create-ticket", 640, 110, { stage: "sampling" }),
-    node("dev", "assign-owner", 950, 110, { owner: "dev" }, "Assign the sampling lead"),
-    node("fin", "finish", 1260, 110),
-  ],
-  edges: [link("start", "full"), link("full", "make", "yes"), link("make", "dev"), link("dev", "fin")],
-};
-
-export const blankGraph = (): FlowGraph => ({ nodes: [node("start", "start", 60, 200), node("finish", "finish", 700, 200)], edges: [] });
-
-function buildWorkflows(now: number): Workflow[] {
-  return [
-    { id: "wf-intake", name: "New enquiry intake", description: "Decides what happens when an enquiry arrives on any channel.", draft: intake, published: intake, publishedAt: now - 12 * DAY, updatedAt: now - 12 * DAY },
-    { id: "wf-samples", name: "Physical sample intake", description: "Sends swatches with clear details straight to sampling.", draft: samples, published: null, publishedAt: null, updatedAt: now - DAY },
-  ];
-}
-
 export function buildSeed(now: number) {
   serial = 0;
   return {
     tickets: buildTickets(now),
     customers: CUSTOMERS,
     inbox: buildInbox(WAITING, now),
-    workflows: structuredClone(buildWorkflows(now)),
     nextNumber: 1049,
     incomingIndex: 0,
   };

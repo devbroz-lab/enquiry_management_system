@@ -85,33 +85,3 @@ export interface InboxItem {
   ticketId?: string;
   linked?: boolean;
 }
-
-export type NodeKind =
-  | "start" | "check-duplicate" | "check-type" | "check-details" | "check-quantity" | "check-customer"
-  | "create-ticket" | "link-ticket" | "assign-owner" | "set-priority" | "ask-details" | "set-due" | "notify"
-  | "finish" | "section";
-
-export type Config = Record<string, string | number | string[] | undefined>;
-
-export interface FlowNode {
-  id: string;
-  kind: NodeKind;
-  title: string;
-  x: number;
-  y: number;
-  w?: number;
-  h?: number;
-  config: Config;
-}
-export interface FlowEdge { id: string; source: string; output: string; target: string }
-export interface FlowGraph { nodes: FlowNode[]; edges: FlowEdge[] }
-
-export interface Workflow {
-  id: string;
-  name: string;
-  description: string;
-  draft: FlowGraph;
-  published: FlowGraph | null;
-  publishedAt: number | null;
-  updatedAt: number;
-}

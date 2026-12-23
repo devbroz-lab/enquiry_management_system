@@ -9,8 +9,8 @@ import { CATEGORIES, CHANNELS, REQUIRED, SPECS, SPEC_ORDER } from "@/lib/catalog
 import { detectCategory, extractDetails, isUrgent, toSpecs, type Found } from "@/lib/extract";
 import { ago, useNow } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import type { Category, Channel, InboxItem, SpecKey, Specs, Ticket, Workflow } from "@/lib/types";
-import { runWorkflow, workflowFor } from "@/lib/workflow";
+import type { Category, Channel, InboxItem, SpecKey, Specs, Ticket } from "@/lib/types";
+import { runWorkflow } from "@/lib/workflow";
 import { AudioCard, ImageGrid } from "./files";
 import { cleanSpecs } from "./new-enquiry";
 import { CHANNEL_ICONS, Empty, Field, Modal, PageHead, Pick, SimBadge } from "./ui";
@@ -23,17 +23,16 @@ const titleFor = (category: Category, specs: Specs) => {
   return t;
 };
 
-function evaluate(item: InboxItem, edits: Partial<{ category: Category; specs: Specs }>, tickets: Ticket[], workflows: Workflow[]) {
+function evaluate(item: InboxItem, edits: Partial<{ category: Category; specs: Specs }>, tickets: Ticket[]) {
   const category = edits.category ?? detectCategory(item.text);
   const specs = cleanSpecs(edits.specs ?? toSpecs(extractDetails(item.text)));
-  const workflow = workflowFor(item.channel, workflows);
-  const run = workflow && runWorkflow(workflow.published!, { channel: item.channel, customerId: item.customerId, category, specs }, tickets, Date.now());
-  return { category, specs, workflow, run, details: { category, specs, title: titleFor(category, specs), priority: isUrgent(item.text) ? "high" as const : "normal" as const } };
+  const run = runWorkflow({ channel: item.channel, customerId: item.customerId, category, specs }, tickets, Date.now());
+  return { run, details: { category, specs, title: titleFor(category, specs), priority: isUrgent(item.text) ? "high" as const : "normal" as const } };
 }
 
 export function Intake() {
   const now = useNow();
-  const { inbox, tickets, workflows, receive, processItem } = useStore();
+  const { inbox, tickets, receive, processItem } = useStore();
   const [selected, setSelected] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const waiting = inbox.filter((i) => i.status === "waiting");
@@ -41,14 +40,11 @@ export function Intake() {
   const item = inbox.find((i) => i.id === selected) ?? waiting[0] ?? null;
 
   const processAll = () => {
-    let count = 0;
     for (const i of waiting) {
-      const s = useStore.getState();
-      const e = evaluate(i, {}, s.tickets, s.workflows);
-      if (e.run && !e.run.stopped && (e.run.creates || e.run.linkTo)) { processItem(i.id, e.details, e.run, e.workflow!.name); count++; }
+      const e = evaluate(i, {}, useStore.getState().tickets);
+      processItem(i.id, e.details, e.run);
     }
-    if (count) toast.success(`${count} ${count === 1 ? "message" : "messages"} processed`, { description: "The published workflow decided the stage, owner and priority." });
-    if (count < waiting.length) toast.warning(`${waiting.length - count} could not be processed`, { description: "Open the message to see why." });
+    toast.success(`${waiting.length} ${waiting.length === 1 ? "message" : "messages"} processed`, { description: "The workflow for each source decided the stage, owner and priority." });
     setSelected(null);
   };
 
@@ -80,7 +76,7 @@ export function Intake() {
             </section>
           ))}
         </nav>
-        {item ? <Review key={item.id} item={item} tickets={tickets} workflows={workflows} onDone={() => setSelected(null)} /> : (
+        {item ? <Review key={item.id} item={item} tickets={tickets} onDone={() => setSelected(null)} /> : (
           <div className="card self-start"><Empty icon={Inbox} title="Nothing is waiting">Simulate a new arrival or write your own message to see how it is handled.</Empty></div>
         )}
       </div>
@@ -100,16 +96,15 @@ function Marked({ text, found }: { text: string; found: Found[] }) {
   return <p className="text-[15px] leading-relaxed whitespace-pre-line">{parts}</p>;
 }
 
-function Review({ item, tickets, workflows, onDone }: { item: InboxItem; tickets: Ticket[]; workflows: Workflow[]; onDone: () => void }) {
+function Review({ item, tickets, onDone }: { item: InboxItem; tickets: Ticket[]; onDone: () => void }) {
   const processItem = useStore((s) => s.processItem);
   const router = useRouter();
   const found = useMemo(() => extractDetails(item.text), [item.text]);
   const [category, setCategory] = useState<Category>(() => detectCategory(item.text));
   const [specs, setSpecs] = useState<Specs>(() => toSpecs(found));
-  const { workflow, run, details } = evaluate(item, { category, specs }, tickets, workflows);
+  const { run, details } = evaluate(item, { category, specs }, tickets);
   const processed = item.status === "processed";
   const keys: SpecKey[] = SPEC_ORDER.filter((k) => k in specs || REQUIRED[category].includes(k));
-  const ready = !!run && !run.stopped && (run.creates || !!run.linkTo);
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
@@ -140,24 +135,23 @@ function Review({ item, tickets, workflows, onDone }: { item: InboxItem; tickets
             </div>
           </section>
           <section data-tour="intake-result" className="card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base">What the workflow will do</h2>{workflow && <Link href={`/workflows/${workflow.id}`} className="link inline-flex items-center gap-1.5 text-sm"><WorkflowIcon size={15} aria-hidden />{workflow.name}</Link>}</div>
-            {!workflow || !run ? <p className="mt-3 rounded-md bg-warn-soft p-3 text-sm text-warn">No published workflow covers {CHANNELS[item.channel]}. <Link className="font-semibold underline" href="/workflows">Open workflows</Link> to publish one.</p> : (
-              <ol className="mt-3" aria-live="polite">
-                {run.steps.map((s, i) => (
-                  <li key={s.nodeId} className="relative flex gap-3 pb-2.5 text-sm">
-                    {i < run.steps.length - 1 && <span aria-hidden className="absolute top-3 bottom-[-6px] left-[5px] w-px bg-line-2" />}
-                    <span aria-hidden className={clsx("relative mt-1.5 size-[11px] shrink-0 rounded-full border-2", s.output === "no" ? "border-warn bg-white" : "border-brand bg-brand")} />
-                    <span><span className="text-ink-2">{s.title}</span> <strong className="font-semibold">{s.result}</strong></span>
-                  </li>
-                ))}
-                {run.stopped && <li className="flex gap-2 rounded-md bg-bad-soft p-3 text-sm text-bad"><CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />{run.stopped}</li>}
-              </ol>
-            )}
-            <button data-tour="intake-create" className="btn btn-primary mt-2 w-full" disabled={!ready} onClick={() => {
-              const id = processItem(item.id, details, run!, workflow!.name);
-              toast.success(run!.linkTo ? `Added to ${id}` : `${id} created`, { action: { label: "Open", onClick: () => router.push(`/enquiries/${id}`) } });
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base">What the workflow will do</h2><Link href={`/workflows/${run.journey.id}`} className="link inline-flex items-center gap-1.5 text-sm"><WorkflowIcon size={15} aria-hidden />See it through to the end</Link></div>
+            <p className="text-sm text-ink-2">{run.journey.name}</p>
+            <ol className="mt-3" aria-live="polite">
+              {run.steps.map((s) => (
+                <li key={s.id} className="relative flex gap-3 pb-2.5 text-sm">
+                  <span aria-hidden className="absolute top-3 bottom-[-6px] left-[5px] w-px bg-line-2" />
+                  <span aria-hidden className={clsx("relative mt-1.5 size-[11px] shrink-0 rounded-full border-2", s.no ? "border-warn bg-white" : "border-brand bg-brand")} />
+                  <span><span className="text-ink-2">{s.title}</span> <strong className="font-semibold">{s.result}</strong></span>
+                </li>
+              ))}
+              <li className="flex gap-3 pb-2.5 text-sm"><ArrowRight size={13} aria-hidden className="relative mt-1 -ml-px shrink-0 bg-white text-ink-2" /><strong className="font-semibold">{run.then}</strong></li>
+            </ol>
+            <button data-tour="intake-create" className="btn btn-primary mt-2 w-full" onClick={() => {
+              const id = processItem(item.id, details, run);
+              toast.success(run.linkTo ? `Added to ${id}` : `${id} created`, { action: { label: "Open", onClick: () => router.push(`/enquiries/${id}`) } });
               onDone();
-            }}>{run?.linkTo ? `Add to ${run.linkTo}` : "Create enquiry"}</button>
+            }}>{run.linkTo ? `Add to ${run.linkTo}` : "Create enquiry"}</button>
           </section>
         </div>
       )}

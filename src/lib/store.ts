@@ -3,10 +3,10 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { DAY, HOUR, OUTCOMES, SAMPLE_STATUS, STAGES, personName } from "./catalog";
-import { blankGraph, buildSeed, createdFrom, nextIncoming } from "./seed";
+import { buildSeed, createdFrom, nextIncoming } from "./seed";
 import type {
-  Attachment, Category, Channel, Customer, EventType, FlowGraph, InboxItem, Outcome, Priority, SampleStatus, Specs,
-  Stage, Ticket, TicketEvent, Workflow,
+  Attachment, Category, Channel, Customer, EventType, InboxItem, Outcome, Priority, SampleStatus, Specs,
+  Stage, Ticket, TicketEvent,
 } from "./types";
 import type { RunResult } from "./workflow";
 
@@ -16,7 +16,6 @@ interface Data {
   tickets: Ticket[];
   customers: Customer[];
   inbox: InboxItem[];
-  workflows: Workflow[];
   nextNumber: number;
   incomingIndex: number;
   userId: string;
@@ -43,17 +42,14 @@ interface Actions {
   sendQuote: (id: string, price: number, validDays: number) => void;
   receive: () => InboxItem;
   addIncoming: (i: Pick<InboxItem, "channel" | "senderName" | "company" | "customerId" | "text">) => string;
-  processItem: (id: string, details: { category: Category; specs: Specs; title: string; priority: Priority }, run: RunResult, workflowName: string) => string;
-  createWorkflow: (name: string, description: string, from?: FlowGraph) => string;
-  updateWorkflow: (id: string, patch: Partial<Workflow>) => void;
-  deleteWorkflow: (id: string) => void;
+  processItem: (id: string, details: { category: Category; specs: Specs; title: string; priority: Priority }, run: RunResult) => string;
 }
 
 const fresh = (): Data => {
   const now = Date.now();
   return { ...buildSeed(now), userId: "asha", lastOpened: now };
 };
-const EMPTY: Data = { tickets: [], customers: [], inbox: [], workflows: [], nextNumber: 1049, incomingIndex: 0, userId: "asha", lastOpened: 0 };
+const EMPTY: Data = { tickets: [], customers: [], inbox: [], nextNumber: 1049, incomingIndex: 0, userId: "asha", lastOpened: 0 };
 
 /** Moves every date forward by whole days so the demo still looks current when reopened later. */
 export function refreshDates(d: Data, now: number): Data {
@@ -178,7 +174,8 @@ export const useStore = create<Data & Actions>()(
           return id;
         },
 
-        processItem: (id, d, run, workflowName) => {
+        processItem: (id, d, run) => {
+          const workflowName = run.journey.name;
           const item = get().inbox.find((i) => i.id === id)!;
           const customerId = item.customerId ?? get().addCustomer(item.company || item.senderName, item.senderName);
           const type: EventType = item.channel === "phone" ? "call" : item.channel === "sample" ? "sample" : "message-in";
@@ -191,7 +188,6 @@ export const useStore = create<Data & Actions>()(
             change(ticketId, (t) => ({
               ...t, attachments: [...t.attachments, ...item.attachments],
               ownerId: run.ownerId ?? t.ownerId, priority: run.priority ?? t.priority,
-              dueAt: run.dueHours ? soon(run.dueHours) : t.dueAt,
               // The arrival is stamped now so the history stays in order.
               events: [...t.events, { ...arrival, at: Date.now() }, event("workflow", `Message from ${createdFrom(item.channel)} added to this enquiry.`, { author: workflowName }), ...notices],
             }));
@@ -200,7 +196,7 @@ export const useStore = create<Data & Actions>()(
             const ticket: Ticket = {
               id: ticketId, title: d.title, customerId, channel: item.channel, category: d.category, stage: run.stage,
               priority: run.priority ?? d.priority, ownerId: run.ownerId, createdAt: item.receivedAt, updatedAt: Date.now(),
-              dueAt: soon(run.dueHours ?? 24), specs: d.specs, attachments: item.attachments,
+              dueAt: soon(24), specs: d.specs, attachments: item.attachments,
               sample: run.stage === "sampling" ? { status: "requested", updatedAt: Date.now() } : undefined,
               events: [
                 arrival,
@@ -214,25 +210,17 @@ export const useStore = create<Data & Actions>()(
           set((s) => ({ inbox: s.inbox.map((i) => (i.id === id ? { ...i, customerId, status: "processed", ticketId, linked: !!run.linkTo } : i)) }));
           return ticketId;
         },
-
-        createWorkflow: (name, description, from) => {
-          const id = newId("wf");
-          const w: Workflow = { id, name, description, draft: structuredClone(from ?? blankGraph()), published: null, publishedAt: null, updatedAt: Date.now() };
-          set((s) => ({ workflows: [...s.workflows, w] }));
-          return id;
-        },
-        updateWorkflow: (id, patch) =>
-          set((s) => ({ workflows: s.workflows.map((w) => (w.id === id ? { ...w, ...patch, updatedAt: Date.now() } : w)) })),
-        deleteWorkflow: (id) => set((s) => ({ workflows: s.workflows.filter((w) => w.id !== id) })),
       };
     },
     {
       name: "enquiry-desk",
-      version: 1,
+      version: 2,
+      // Version 1 also stored editable workflows, which are now fixed.
+      migrate: (saved) => { const { workflows: _, ...rest } = saved as Data & { workflows?: unknown }; return rest; },
       skipHydration: true,
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ tickets, customers, inbox, workflows, nextNumber, incomingIndex, userId, lastOpened }): Data =>
-        ({ tickets, customers, inbox, workflows, nextNumber, incomingIndex, userId, lastOpened }),
+      partialize: ({ tickets, customers, inbox, nextNumber, incomingIndex, userId, lastOpened }): Data =>
+        ({ tickets, customers, inbox, nextNumber, incomingIndex, userId, lastOpened }),
       merge: (saved, current) => {
         const d = saved as Partial<Data> | undefined;
         return { ...current, ...(d?.tickets?.length ? refreshDates(d as Data, Date.now()) : fresh()) };

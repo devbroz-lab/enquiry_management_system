@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { useStore } from "@/lib/store";
 import { TOUR, partFor, place, type Box, type TourStep } from "@/lib/tour";
 import { Modal, Tip } from "./ui";
 
@@ -33,7 +32,6 @@ export function PageTour({ compact }: { compact?: boolean }) {
 
 const shown = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
 const locate = (step: TourStep) => {
-  if (step.wide && !matchMedia("(min-width: 768px)").matches) return null;
   for (const name of step.at) {
     const el = [...document.querySelectorAll(name.startsWith(".") ? name : `[data-tour="${name}"]`)].find(shown);
     if (el) return el;
@@ -69,7 +67,6 @@ function Running({ part }: { part: number }) {
   const { whole, fromEnd, go, stop } = useTour();
   const router = useRouter();
   const path = usePathname();
-  const workflows = useStore((s) => s.workflows);
   const { label, match, steps } = TOUR[part];
   const here = match.test(path);
   const [list, setList] = useState<TourStep[]>([]);
@@ -81,16 +78,14 @@ function Running({ part }: { part: number }) {
   const next = useRef<HTMLButtonElement>(null);
   const step = list[index] as TourStep | undefined;
 
-  // The nearest part that has a page to open, in either direction.
-  const neighbour = (by: 1 | -1) => { for (let i = part + by; whole && TOUR[i]; i += by) if (TOUR[i].open(workflows)) return i; return null; };
-  const [before, after] = [neighbour(-1), neighbour(1)];
+  const before = whole && part > 0 ? part - 1 : null;
+  const after = whole && part < TOUR.length - 1 ? part + 1 : null;
 
   // Open the page for this part. Leaving it, for example with the browser's back button, ends the tour.
   useEffect(() => {
     if (here) { arrived.current = true; return; }
-    const to = TOUR[part].open(useStore.getState().workflows);
-    if (arrived.current || !to) return stop();
-    router.push(to);
+    if (arrived.current) return stop();
+    router.push(TOUR[part].open);
     const late = setTimeout(stop, 15_000);
     return () => clearTimeout(late);
   }, [here, part, router, stop]);

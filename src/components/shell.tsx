@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   const path = usePathname();
-  const builder = /^\/workflows\/.+/.test(path);
+  const fullPage = /^\/workflows\/.+/.test(path);
   useEffect(() => {
     void Promise.resolve(useStore.persist.rehydrate()).catch(() => undefined).finally(() => {
       if (!useStore.getState().tickets.length) useStore.getState().reset();
@@ -92,9 +92,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Dialog.Root>
         <span className="font-bold">Enquiry Desk</span>
       </div>
-      <main id="main" tabIndex={-1} className={clsx("outline-none lg:pl-60", !builder && "min-h-dvh")}>
-        <div className={clsx(!builder && "mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8")}>
-          {ready ? children : <div className={clsx(builder && "p-6")}><Loading /></div>}
+      <main id="main" tabIndex={-1} className={clsx("outline-none lg:pl-60", !fullPage && "min-h-dvh")}>
+        <div className={clsx(!fullPage && "mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8")}>
+          {ready ? children : <div className={clsx(fullPage && "p-6")}><Loading /></div>}
         </div>
       </main>
       {ready && <Tour />}
